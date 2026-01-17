@@ -19,5 +19,6 @@ namespace UserManagement.Application.Abstractions
         Task<bool> ExistsByEmailAsync(string email);
         Task<User?> GetByPhoneAsync(string phone);
         Task<bool> ExistsByPhoneAsync(string phone);
+        Task<bool> ExistsByUsernameAsync(string username);
     }
 }

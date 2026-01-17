@@ -7,41 +7,48 @@ using UserManagement.Application.DTOs;
 
 namespace UserManagement.Application.Validators
 {
-    public class PasswordValidator : IValidator<RegisterUserRequestDto>
+    public class PasswordValidator : IValidator<RegisterUserRequestDto>, IValidator<AdminCreateUserRequestDto>
     {
-        private static readonly string[] WeakPasswords = { "Password123!", "Qwerty12345!", "1234567890" };
+        private static readonly string[] WeakPasswords = { "Password123!", "1234567890", "Admin@123", "Welcome@123" };
 
-        public Task<Result> ValidateAsync(RegisterUserRequestDto request)
+        public Task<Result> ValidateAsync(RegisterUserRequestDto request) => ValidateInternalAsync(request.Password, request.Email, request.PhoneNumber);
+        public Task<Result> ValidateAsync(AdminCreateUserRequestDto request) => ValidateInternalAsync(request.Password ?? "", request.Email, request.PhoneNumber);
+
+        private Task<Result> ValidateInternalAsync(string password, string email, string? phoneNumber)
         {
-            if (request.Password.Length < 10) 
+            if (password.Length < 10)
                 return Task.FromResult(Result.Failure("WEAK_PASSWORD", "Password must be at least 10 characters long."));
-            
-            bool hasUpper = request.Password.Any(char.IsUpper);
-            bool hasLower = request.Password.Any(char.IsLower);
-            bool hasDigit = request.Password.Any(char.IsDigit);
-            bool hasSpecial = request.Password.Any(c => !char.IsLetterOrDigit(c));
+
+            bool hasUpper = password.Any(char.IsUpper);
+            bool hasLower = password.Any(char.IsLower);
+            bool hasDigit = password.Any(char.IsDigit);
+            bool hasSpecial = password.Any(c => !char.IsLetterOrDigit(c));
 
             if (!hasUpper || !hasLower || !hasDigit || !hasSpecial)
             {
-                return Task.FromResult(Result.Failure("WEAK_PASSWORD", "Password must include uppercase, lowercase, number, and special character."));
+                return Task.FromResult(Result.Failure("WEAK_PASSWORD", "Password must contain at least one uppercase letter, one lowercase letter, one digit, and one special character."));
             }
 
-            // Must not contain email prefix or mobile substring
-            string normalizedEmail = request.Email.Trim().ToLower();
-            string emailPrefix = normalizedEmail.Split('@')[0];
-            if (request.Password.Contains(emailPrefix, StringComparison.OrdinalIgnoreCase)) 
-                return Task.FromResult(Result.Failure("WEAK_PASSWORD", "Password must not contain part of your email."));
-            
-            if (!string.IsNullOrWhiteSpace(request.PhoneNumber))
+            // Proximity check
+            var emailPrefix = email.Split('@')[0];
+            if (password.Contains(emailPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                string cleanStep = new string(request.PhoneNumber.Where(char.IsDigit).ToArray());
-                string phoneSuffix = cleanStep.Length > 6 ? cleanStep[^6..] : cleanStep;
-                if (request.Password.Contains(phoneSuffix)) 
-                    return Task.FromResult(Result.Failure("WEAK_PASSWORD", "Password must not contain digits from your phone number."));
+                return Task.FromResult(Result.Failure("WEAK_PASSWORD", "Password cannot contain parts of your email address."));
             }
 
-            if (WeakPasswords.Contains(request.Password)) 
-                return Task.FromResult(Result.Failure("WEAK_PASSWORD", "Password is in a common weak-password list."));
+            if (!string.IsNullOrWhiteSpace(phoneNumber))
+            {
+                var phoneLast6 = phoneNumber.Length >= 6 ? phoneNumber.Substring(phoneNumber.Length - 6) : phoneNumber;
+                if (password.Contains(phoneLast6))
+                {
+                    return Task.FromResult(Result.Failure("WEAK_PASSWORD", "Password cannot contain parts of your phone number."));
+                }
+            }
+
+            if (WeakPasswords.Any(wp => wp.Equals(password, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Task.FromResult(Result.Failure("WEAK_PASSWORD", "The password is too common. Please choose a more secure password."));
+            }
 
             return Task.FromResult(Result.Success());
         }

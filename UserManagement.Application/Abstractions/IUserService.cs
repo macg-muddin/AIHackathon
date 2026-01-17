@@ -7,6 +7,8 @@ namespace UserManagement.Application.Abstractions
     public interface IUserService
     {
         Task<Result<UserResponseDto>> RegisterUserAsync(RegisterUserRequestDto request);
+        Task<Result<UserResponseDto>> UpdateUserAsync(UpdateUserRequestDto request);
+        Task<Result<UserResponseDto>> AdminCreateUserAsync(AdminCreateUserRequestDto request);
     }
 
     public interface IPasswordHasher

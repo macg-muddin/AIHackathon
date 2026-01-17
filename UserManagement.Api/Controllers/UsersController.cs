@@ -35,5 +35,32 @@ namespace UserManagement.Api.Controllers
 
             return Ok(result.Value);
         }
+
+        [HttpPut("update")]
+        public async Task<IActionResult> Update([FromBody] UpdateUserRequestDto request)
+        {
+            var result = await _userService.UpdateUserAsync(request);
+            if (!result.IsSuccess)
+            {
+                if (result.ErrorCode == "USER_NOT_FOUND") return NotFound(result);
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("admin/create")]
+        public async Task<IActionResult> AdminCreate([FromBody] AdminCreateUserRequestDto request)
+        {
+            // In a real scenario, we would have [Authorize(Roles = "Administrator")]
+            // For now, we simulate the logic.
+            var result = await _userService.AdminCreateUserAsync(request);
+            if (!result.IsSuccess)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
     }
 }

@@ -19,15 +19,24 @@ namespace UserManagement.Infrastructure.Persistence
             var database = client.GetDatabase(settings.Value.DatabaseName);
             _users = database.GetCollection<User>(settings.Value.UsersCollectionName);
 
-            // Ensure index on Email
-            var emailIndexKeys = Builders<User>.IndexKeys.Ascending(u => u.Email);
-            var emailIndexOptions = new CreateIndexOptions { Unique = true };
-            _users.Indexes.CreateOne(new CreateIndexModel<User>(emailIndexKeys, emailIndexOptions));
+            try
+            {
+                _users.Indexes.CreateOne(new CreateIndexModel<User>(
+                    Builders<User>.IndexKeys.Ascending(u => u.Email),
+                    new CreateIndexOptions { Unique = true, Name = "Unique_Email" }));
 
-            // Ensure index on PhoneNumber (if not null)
-            var phoneIndexKeys = Builders<User>.IndexKeys.Ascending(u => u.PhoneNumber);
-            var phoneIndexOptions = new CreateIndexOptions { Unique = true, Sparse = true };
-            _users.Indexes.CreateOne(new CreateIndexModel<User>(phoneIndexKeys, phoneIndexOptions));
+                _users.Indexes.CreateOne(new CreateIndexModel<User>(
+                    Builders<User>.IndexKeys.Ascending(u => u.PhoneNumber),
+                    new CreateIndexOptions { Unique = true, Sparse = true, Name = "Unique_Phone_Sparse" }));
+
+                _users.Indexes.CreateOne(new CreateIndexModel<User>(
+                    Builders<User>.IndexKeys.Ascending(u => u.Username),
+                    new CreateIndexOptions { Unique = true, Sparse = true, Name = "Unique_Username_Sparse" }));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Index setup handled: {ex.Message}");
+            }
         }
 
         public async Task<User?> GetByIdAsync(Guid id)
@@ -49,6 +58,11 @@ namespace UserManagement.Infrastructure.Persistence
             // "If a user previously existed but was soft-deleted, registration ... is blocked" 
             // This means we should check everything.
             return await _users.Find(u => u.Email.ToLower() == email.ToLower()).AnyAsync();
+        }
+
+        public async Task<bool> ExistsByUsernameAsync(string username)
+        {
+            return await _users.Find(u => u.Username.ToLower() == username.ToLower()).AnyAsync();
         }
 
         public async Task<User?> GetByPhoneAsync(string phone)
@@ -91,7 +105,7 @@ namespace UserManagement.Infrastructure.Persistence
             var update = Builders<User>.Update
                 .Set(u => u.IsDeleted, true)
                 .Set(u => u.UpdatedAt, DateTime.UtcNow);
-            
+
             await _users.UpdateOneAsync(u => u.Id == id, update);
         }
     }
